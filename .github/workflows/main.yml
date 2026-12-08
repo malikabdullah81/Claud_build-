@@ -1,4 +1,4 @@
-name: Build Training Tracker APK
+name: Build Training Tracker APK 
 
 on:
   push:
