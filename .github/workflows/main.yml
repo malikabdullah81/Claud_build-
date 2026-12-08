@@ -1,14 +1,14 @@
-name: Build Training Tracker APK 
+name: Build Training Tracker APK
 
 on:
   push:
     paths:
-      - 'TrainingTracker.zip'
-      - '.github/workflows/build-apk.yml'
+      - 'TrainingTrackerNew.zip'
+      - '.github/workflows/main.yml'
   workflow_dispatch:
 
 env:
-  ZIP_NAME: TrainingTracker.zip   # change only if you rename the zip
+  ZIP_NAME: TrainingTrackerNew.zip   # change only if you rename the zip
 
 jobs:
   build:
