@@ -45,6 +45,11 @@ jobs:
           if [ -z "$SETTINGS" ]; then echo "ERROR: no settings.gradle inside the zip"; exit 1; fi
           echo "PROJ=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
 
+      - name: Show app signing SHA-1 (needed once for Google sign-in setup)
+        run: |
+          KS=$(find "$PROJ" -name debug.keystore | head -n1)
+          if [ -n "$KS" ]; then keytool -list -v -keystore "$KS" -storepass android 2>/dev/null | grep -E "SHA1|SHA-1"; else echo "No fixed keystore found"; fi
+
       - name: Check app JavaScript syntax
         run: |
           HTML=$(find "$PROJ" -name index.html -path '*assets*' | head -n1)
