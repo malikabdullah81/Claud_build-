@@ -7,9 +7,17 @@ on:
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -24,17 +32,33 @@ jobs:
 
       - name: Find and unzip project
         run: |
-          echo "Files in repo:"; find . -maxdepth 2 -name '*.zip' -not -path './.git/*'
+          echo "Zip files in repo:"; find . -maxdepth 2 -name '*.zip' -not -path './.git/*'
           ZIP=$(find . -maxdepth 2 -iname '*training*.zip' -not -path './.git/*' | head -n1)
           if [ -z "$ZIP" ]; then
             ZIP=$(find . -maxdepth 2 -iname '*.zip' -not -path './.git/*' | head -n1)
           fi
           if [ -z "$ZIP" ]; then echo "ERROR: no .zip file found in the repo"; exit 1; fi
           echo "Using: $ZIP"
+          rm -rf build_src
           unzip -o "$ZIP" -d build_src
           SETTINGS=$(find build_src -name 'settings.gradle*' | head -n1)
           if [ -z "$SETTINGS" ]; then echo "ERROR: no settings.gradle inside the zip"; exit 1; fi
           echo "PROJ=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - name: Check app JavaScript syntax
+        run: |
+          HTML=$(find "$PROJ" -name index.html -path '*assets*' | head -n1)
+          if [ -z "$HTML" ]; then echo "ERROR: index.html not found"; exit 1; fi
+          node -e "
+            const s=require('fs').readFileSync(process.argv[1],'utf8');
+            const m=s.match(/<script>([\s\S]*)<\/script>/);
+            if(!m){console.error('No <script> block found');process.exit(1)}
+            try{new Function(m[1]);console.log('JavaScript syntax OK ('+m[1].length+' chars)')}
+            catch(e){console.error('JavaScript syntax error: '+e.message);process.exit(1)}
+          " "$HTML"
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Build debug APK
         run: |
@@ -45,4 +69,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: TrainingTracker-APK
-          path: build_src/**/app/build/outputs/apk/debug/app-debug.apk 
+          path: build_src/**/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
